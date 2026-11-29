@@ -260,6 +260,14 @@ def mirrorForm (z : Gal(Ω/E) → n → QuotSpan a) (y : Gal(Ω/E) → Character
     (t : O) (h h' : Gal(Ω/E)) : AddCircle (1 : ℚ) :=
   y h' (t • z h) - y (conjGal h) (t • z (conjGal h'))
 
+omit [Fintype n] [DecidableEq n] in
+/-- Interchanging the two arguments and conjugating both reverses the sign, for every pair of
+functions `z` and `y`. -/
+lemma mirrorForm_conjGal_swap (z : Gal(Ω/E) → n → QuotSpan a)
+    (y : Gal(Ω/E) → CharacterModule (n → QuotSpan a)) (t : O) (h h' : Gal(Ω/E)) :
+    mirrorForm z y t (conjGal h') (conjGal h) = -mirrorForm z y t h h' := by
+  simp [mirrorForm, neg_sub]
+
 open scoped Classical in
 /-- The functions `z` with `ev_φ z ∈ ev_γ (Sel^𝔮(J))` modulo `a`. Here `𝔮 = P` is a new prime with
 Frobenius element `φ = l.frob` and tame generator `γ = l.tameGenerator`, `ev_g` (`evalConjPair g`)
@@ -475,59 +483,64 @@ lemma mirrorForm_add_swap_eq_zero {hp : IsTiedPrimes ℓ S₀ V W N P₀ J x}
     abel
   simpa [mirrorForm_self_eq_zero hy hz hz_frobInTameImage t, hh, hh', mul_mem] using h_expand.symm
 
+section Conjugation
+
+variable {hp : IsTiedPrimes ℓ S₀ V W N P₀ J x}
+    {hV : ∀ g : Gal(Ω/E), V i g ↔ reduceModPow ℓ M T.ρ g = 1} {hN : M < N} {ha : a ∣ ℓ ^ M}
+    {A : ∀ v : FinPlace E, {A : ClosurePlace // IsPlaceOver A v}} {R : Finset (FinPlace E)}
+    {y : Gal(Ω/E) → CharacterModule (n → QuotSpan a)} {z : Gal(Ω/E) → n → QuotSpan a}
+    (hy : y ∈ T.dualSelmer hp hV hN ha A R)
+    (hz : ∀ g g' : Gal(Ω/E), z (g * g') = z g + T.ρ g • z g')
+
+include hy hz
+
+/-- The two elements `T.γ` and `(conjGal T.γ)⁻¹` act on the lattice by the same scalar `T.ζ`.
+Conjugating the first argument of the mirror form by either element multiplies its parameter by
+that scalar. -/
+private lemma mirrorForm_conj_idOrConjInv_γ_left (side : Bool) (t : O) {h : Gal(Ω/E)}
+    (hh : h ∈ T.reductionKer M N) (hh_conj : conjGal h ∈ T.reductionKer M N) (h' : Gal(Ω/E)) :
+    mirrorForm z y t (idOrConjInv side T.γ * h * (idOrConjInv side T.γ)⁻¹) h' =
+      mirrorForm z y (T.ζ * t) h h' := by
+  set g := idOrConjInv side T.γ
+  have hg : T.ρ g = T.ζ • 1 := T.ρ_eq_smul_one side
+  have hgc : T.ρ (conjGal g)⁻¹ = T.ζ • 1 := by
+    cases side <;> simp [g, idOrConjInv, T.ρ_γ, T.ρ_conjGal_γ_inv]
+  have hcyc : cyclotomicChar Ω ℓ g = 1 := by
+    cases side <;> simp [g, idOrConjInv, T.cyclotomicChar_γ]
+  have hz_conj : z (g * h * g⁻¹) = T.ζ • z h := by
+    rw [cocycle_conj_eq_smul hz (T.smul_eq_self_of_mem_reductionKer ha hh _), hg, smul_one_smul]
+  have hy_conj (b : n → QuotSpan a) :
+      y (conjGal (g * h * g⁻¹)) b = y (conjGal h) (T.ζ • b) := by
+    simp [apply_conj_of_mem_dualSelmer hy _ hh_conj, hgc, hcyc]
+  simp only [mirrorForm, hz_conj, hy_conj, smul_smul, mul_comm t]
+
 /-- Let `y` lie in the dual Selmer group, let `z` be a cocycle with values in `T / a`, and let
 `h, h^c` lie in `U`. In the form `Ψ_t(h, h') = y(h')(t z(h)) - y(h^c)(t z(h'^c))`, conjugating the
 first argument `h` by `γ_* = T.γ` multiplies the parameter `t` by `ζ_* = T.ζ`. The element `T.γ` is
 the inertial element of the datum: both `T.γ` and `(conjGal T.γ)⁻¹` act on `T` by the scalar
 `T.ζ`. -/
-lemma mirrorForm_conj_γ_left {hp : IsTiedPrimes ℓ S₀ V W N P₀ J x}
-    {hV : ∀ g : Gal(Ω/E), V i g ↔ reduceModPow ℓ M T.ρ g = 1} {hN : M < N} {ha : a ∣ ℓ ^ M}
-    {A : ∀ v : FinPlace E, {A : ClosurePlace // IsPlaceOver A v}} {R : Finset (FinPlace E)}
-    {y : Gal(Ω/E) → CharacterModule (n → QuotSpan a)} {z : Gal(Ω/E) → n → QuotSpan a}
-    (hy : y ∈ T.dualSelmer hp hV hN ha A R)
-    (hz : ∀ g g' : Gal(Ω/E), z (g * g') = z g + T.ρ g • z g') (t : O) {h : Gal(Ω/E)}
+lemma mirrorForm_conj_γ_left (t : O) {h : Gal(Ω/E)}
     (hh : h ∈ T.reductionKer M N) (hh_conj : conjGal h ∈ T.reductionKer M N) (h' : Gal(Ω/E)) :
-    mirrorForm z y t (T.γ * h * T.γ⁻¹) h' = mirrorForm z y (T.ζ * t) h h' := by
-  have hz_conj : z (T.γ * h * T.γ⁻¹) = T.ζ • z h := by
-    rw [cocycle_conj_eq_smul hz (T.smul_eq_self_of_mem_reductionKer ha hh _), T.ρ_γ,
-      smul_one_smul]
-  have hy_conj (b : n → QuotSpan a) :
-      y (conjGal (T.γ * h * T.γ⁻¹)) b = y (conjGal h) (T.ζ • b) := by
-    simp [apply_conj_of_mem_dualSelmer hy _ hh_conj, T.ρ_conjGal_γ_inv, T.cyclotomicChar_γ]
-  simp only [mirrorForm, hz_conj, hy_conj, smul_smul, mul_comm t]
+    mirrorForm z y t (T.γ * h * T.γ⁻¹) h' = mirrorForm z y (T.ζ * t) h h' :=
+  mirrorForm_conj_idOrConjInv_γ_left hy hz true t hh hh_conj h'
 
 /-- Let `y` lie in the dual Selmer group, let `z` be a cocycle with values in `T / a`, and let
 `h, h^c` lie in `U = T.reductionKer M N`. In the form
 `Ψ_t(h', h) = y(h)(t z(h')) - y(h'^c)(t z(h^c))`, conjugating the
 second argument `h` by `γ_* = T.γ` removes a factor `ζ_* = T.ζ` from the parameter. -/
-lemma mirrorForm_conj_γ_right {hp : IsTiedPrimes ℓ S₀ V W N P₀ J x}
-    {hV : ∀ g : Gal(Ω/E), V i g ↔ reduceModPow ℓ M T.ρ g = 1} {hN : M < N} {ha : a ∣ ℓ ^ M}
-    {A : ∀ v : FinPlace E, {A : ClosurePlace // IsPlaceOver A v}} {R : Finset (FinPlace E)}
-    {y : Gal(Ω/E) → CharacterModule (n → QuotSpan a)} {z : Gal(Ω/E) → n → QuotSpan a}
-    (hy : y ∈ T.dualSelmer hp hV hN ha A R)
-    (hz : ∀ g g' : Gal(Ω/E), z (g * g') = z g + T.ρ g • z g') (t : O) {h : Gal(Ω/E)}
+lemma mirrorForm_conj_γ_right (t : O) {h : Gal(Ω/E)}
     (hh : h ∈ T.reductionKer M N) (hh_conj : conjGal h ∈ T.reductionKer M N) (h' : Gal(Ω/E)) :
     mirrorForm z y (T.ζ * t) h' (T.γ * h * T.γ⁻¹) = mirrorForm z y t h' h := by
-  have h_inv {g : Gal(Ω/E)} (hg : T.ρ g = T.ζ • 1) (b : n → QuotSpan a) :
-      T.ρ g⁻¹ • T.ζ • b = b := by
-    rw [← smul_one_smul (Matrix n n O) T.ζ b, ← hg, ← mul_smul, ← map_mul, inv_mul_cancel,
-      map_one, one_smul]
-  have hy_conj (b : n → QuotSpan a) : y (T.γ * h * T.γ⁻¹) (T.ζ • b) = y h b := by
-    calc y (T.γ * h * T.γ⁻¹) (T.ζ • b)
-        = y h ((cyclotomicCharIn O Ω ℓ T.γ : O) • T.ρ T.γ⁻¹ • T.ζ • b) :=
-          apply_conj_of_mem_dualSelmer hy _ hh _
-      _ = y h b := by simp [h_inv T.ρ_γ, T.cyclotomicChar_γ]
-  have hz_conj : T.ζ • z (conjGal (T.γ * h * T.γ⁻¹)) = z (conjGal h) :=
-    calc T.ζ • z (conjGal (T.γ * h * T.γ⁻¹)) = T.ζ • T.ρ (conjGal T.γ) • z (conjGal h) := by
-          rw [map_mul, map_mul, map_inv,
-            cocycle_conj_eq_smul hz (T.smul_eq_self_of_mem_reductionKer ha hh_conj _)]
-      _ = T.ρ (conjGal T.γ)⁻¹⁻¹ • T.ζ • z (conjGal h) := by rw [inv_inv, smul_comm]
-      _ = z (conjGal h) := h_inv T.ρ_conjGal_γ_inv _
-  calc mirrorForm z y (T.ζ * t) h' (T.γ * h * T.γ⁻¹)
-      = y (T.γ * h * T.γ⁻¹) (T.ζ • t • z h') -
-          y (conjGal h') (t • T.ζ • z (conjGal (T.γ * h * T.γ⁻¹))) := by
-        rw [mirrorForm, mul_smul, mul_comm T.ζ, mul_smul]
-    _ = mirrorForm z y t h' h := by rw [hy_conj, hz_conj, mirrorForm]
+  have hU {u : Gal(Ω/E)} (hu : u ∈ T.reductionKer M N) (g : Gal(Ω/E)) :
+      g * u * g⁻¹ ∈ T.reductionKer M N := (T.reductionKer M N).isNormal'.conj_mem u hu g
+  apply neg_injective
+  rw [← mirrorForm_conjGal_swap, ← mirrorForm_conjGal_swap]
+  -- The swapped conjugate is undone by conjugation by `(conjGal T.γ)⁻¹` in the first argument.
+  simpa [idOrConjInv, mul_assoc] using
+    (mirrorForm_conj_idOrConjInv_γ_left hy hz false t (hU hh_conj (conjGal T.γ))
+      (by simpa using hU hh T.γ) (conjGal h')).symm
+
+end Conjugation
 
 /-- Let `y` lie in the dual Selmer group and `z` in the tied Selmer group. Suppose that at every new
 auxiliary prime `P` for datum `i` the values of `z` at `φ, φ^{-c}` are the values at `γ, γ^{-c}` of
