@@ -672,20 +672,20 @@ lemma IsFrameFor.unique (w : InfinitePlace E) (h : IsFrameFor β x) (h' : IsFram
       (by simpa [← map_trace] using hpos.trace_pos.ne')
       (by simpa [← map_trace] using congrArg trace h_adelic)
   -- So multiplying by `u` over the adeles is multiplying by `s` over `E`, and `β' = s • β`.
-  have h_smul (A : Matrix n n E) :
-      ((s : E) • A).map (algebraMap E (𝔸f E)) =
-        finAdeleIncl ℚ E u • A.map (algebraMap E (𝔸f E)) := by
-    simp [hs, map_smul']
   obtain rfl : (s : E) • β = β' :=
-    map_injective (algebraMap E (𝔸f E)).injective ((h_smul β).trans h_adelic)
+    map_injective (algebraMap E (𝔸f E)).injective (by simpa [hs, map_smul'] using h_adelic)
   -- The trace of `s • β` at `w` is `s` times the positive trace of `β`.
   have hs_pos : 0 < s := by
     simpa [← Complex.ofReal_ratCast, hpos.trace_pos, map_smul'] using hpos'.trace_pos
-  -- The identity matrix, of level `0`, is a frame for `s • 1` with multiplier `u`.
-  have h_one_frame : IsScalarFrame (1 : GL n (𝔸f E))⁻¹ s :=
-    ⟨hs_pos, u, by simpa using h_smul 1⟩
-  have hs_one : s = 1 :=
-    IsScalarFrame.eq_one_of_mem_levelGU (levelGU n (0 : 𝓞 E)).one_mem h_one_frame
+  -- The finite idelic norm is one on integral units and equals 1 / s on a positive rational s.
+  have hs_unit : principalIdele (Units.mk0 s hs_pos.ne') ∈ idelesUnitOff ∅ := by
+    rw [show principalIdele (Units.mk0 s hs_pos.ne') = u.map (Ô ℚ).subtype from Units.ext hs.symm,
+      idelesUnitOff_empty]
+    exact ⟨u.val.property, u⁻¹.val.property⟩
+  have h_norm : finIdeleAbs (principalIdele (Units.mk0 s hs_pos.ne')) = 1 :=
+    ideleAbs_finIdeleIncl_eq_one hs_unit
+  simp [Algebra.norm_self, abs_of_pos hs_pos] at h_norm
+  have hs_one : s = 1 := by exact_mod_cast h_norm
   rw [hs_one, Rat.cast_one, one_smul]
 
 /-- Let `E` have a base place `v₀` (`CMBase`, so at least two infinite places), let `(x, ℓ, β)` and
