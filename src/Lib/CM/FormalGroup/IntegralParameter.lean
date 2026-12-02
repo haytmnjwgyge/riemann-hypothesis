@@ -6,6 +6,7 @@ import Mathlib.Order.CompletePartialOrder
 import Mathlib.RingTheory.AdicCompletion.Completeness
 import Mathlib.RingTheory.PiTensorProduct
 import TauCeti.RingTheory.PowerSeries.Rescale
+import TauCeti.RingTheory.PowerSeries.SubstInv
 import TauCeti.RingTheory.PowerSeries.Substitution
 public import Lib.General.Algebra.IntegralPowerSeries
 public import Lib.CM.Sigma.Basic
@@ -134,12 +135,9 @@ lemma exists_subst_inverse (hB : IsSeriesGenerator B T) :
   let Z : ℂ_[p]⟦X⟧ := T.substInvOfIsUnit h_unit
   have hZT : subst Z T = X := subst_substInvOfIsUnit_right T hB.constantCoeff_eq_zero h_unit
   have hTZ : subst T Z = X := subst_substInvOfIsUnit_left T hB.constantCoeff_eq_zero h_unit
-  have hT : HasSubst T := .of_constantCoeff_zero' hB.constantCoeff_eq_zero
-  have hZ : HasSubst Z := .of_constantCoeff_zero' (by simp [Z])
-  refine ⟨Z, by simp [Z], hZT, hTZ, fun {f} ↦
-    (hB.mem_iff f).trans (exists_congr fun g ↦ ⟨fun hg ↦ ?_, fun hg ↦ ?_⟩)⟩
-  · rw [hg, subst_comp_subst_apply hT hZ, hZT, X_subst]
-  · rw [hg, subst_comp_subst_apply hZ hT, hTZ, X_subst]
+  refine ⟨Z, by simp [Z], hZT, hTZ, fun {f} ↦ (hB.mem_iff f).trans ?_⟩
+  exact exists_congr fun g ↦ eq_comm.trans
+    (subst_eq_iff_eq_subst_substInvOfIsUnit hB.constantCoeff_eq_zero h_unit)
 
 /-- If `T` generates `B` in the sense of `IsSeriesGenerator`, then `T` lies in `B`. -/
 lemma generator_mem (hB : IsSeriesGenerator B T) : T ∈ B := by
@@ -179,10 +177,10 @@ lemma of_mem (hB : IsSeriesGenerator B T) {f : ℂ_[p]⟦X⟧} (hf : f ∈ B) (h
   have hF₀ : constantCoeff F = 0 := by simpa [hT₀, constantCoeff_seriesToCp] using hf₀
   have hF₁ : coeff 1 F = 1 := by
     simpa [coeff_one_subst hT₀, hB.coeff_one, coeff_seriesToCp] using hf₁
-  have h_surj : (subst F : (valRingCp p)⟦X⟧ → (valRingCp p)⟦X⟧).Surjective := fun G ↦
-    ⟨subst (F.substInvOfIsUnit (by simp [hF₁])) G, by
-      rw [subst_comp_subst_apply (.of_constantCoeff_zero' (by simp)) (.of_constantCoeff_zero' hF₀),
-        subst_substInvOfIsUnit_left F hF₀, X_subst]⟩
+  have hF_unit : IsUnit (coeff 1 F) := by simp [hF₁]
+  have h_surj : (subst F : (valRingCp p)⟦X⟧ → (valRingCp p)⟦X⟧).Surjective := by
+    intro G
+    exact ⟨_, (subst_eq_iff_eq_subst_substInvOfIsUnit (g := G) hF₀ hF_unit).2 rfl⟩
   refine ⟨hf₀, hf₁, fun S ↦ ?_⟩
   rw [hB.mem_iff, h_surj.exists]
   simp only [subst_seriesToCp_subst hT₀ hF₀]
