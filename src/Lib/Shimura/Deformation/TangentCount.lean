@@ -198,13 +198,9 @@ structure IsLocalParameter (L : k →+ (specOver k (DualNumber k) ⟶ x.groupSch
   /-- A point over a local `C` that reduces to `0` along `π : C → k` is an image of `u`. -/
   exists_map_eq : ∀ {C : Type} [CommRing C] [Algebra k C] [IsLocalRing C] (π : C →ₐ[k] k)
     (y : placeTorsion x C), placeTorsionMap π y = 0 → ∃ ψ : B →ₐ[k] C, placeTorsionMap ψ u = y
-  /-- `s` sends `u` to the tangent vector `L 1`. -/
-  val_eq : (placeTorsionMap s u).val = L 1
-  /-- Scaling `ε` by `a` then sends `u` to `L a`. -/
+  /-- Applying `s` and scaling `ε` by `a` sends `u` to `L a`. -/
   val_map_eq : ∀ a : k,
     (placeTorsionMap (TrivSqZeroExt.map (a • LinearMap.id)) (placeTorsionMap s u)).val = L a
-  /-- `s τ` has no constant term. -/
-  fst_eq_zero : (s τ).fst = 0
   /-- `s τ` has a nonzero `ε`-term. -/
   snd_ne_zero : (s τ).snd ≠ 0
   /-- `τ` is nilpotent of order at most `N`. -/
@@ -212,11 +208,23 @@ structure IsLocalParameter (L : k →+ (specOver k (DualNumber k) ⟶ x.groupSch
   /-- `τ` divides every element of `B` that `s` sends to a multiple of `ε`. -/
   dvd_of_fst_eq_zero : ∀ b : B, (s b).fst = 0 → τ ∣ b
 
+namespace IsLocalParameter
+
+variable {L : k →+ (specOver k (DualNumber k) ⟶ x.groupScheme)} {N : ℕ} {B : Type}
+  [CommRing B] [Algebra k B] {u : placeTorsion x B} {s : B →ₐ[k] TrivSqZeroExt k k} {τ : B}
+
+/-- Scaling by one gives the original tangent vector. -/
+lemma val_eq (self : IsLocalParameter L N u s τ) :
+    (placeTorsionMap s u).val = L 1 := by
+  simpa [placeTorsionMap] using self.val_map_eq 1
+
+/-- The residue of the parameter is nilpotent in the field `k`, so it is zero. -/
+lemma fst_eq_zero (self : IsLocalParameter L N u s τ) : (s τ).fst = 0 := by
+  apply eq_zero_of_pow_eq_zero (n := N)
+  simpa using congrArg ((fstHom k k k).comp s) self.pow_eq_zero
+
 /-- Scaling the parameter lifts every tangent vector `L a` to a point over `B`. -/
-lemma IsLocalParameter.exists_lift
-    {L : k →+ (specOver k (DualNumber k) ⟶ x.groupScheme)} {N : ℕ} {B : Type}
-    [CommRing B] [Algebra k B] {u : placeTorsion x B} {s : B →ₐ[k] TrivSqZeroExt k k} {τ : B}
-    (self : IsLocalParameter L N u s τ) (a : k) :
+lemma exists_lift (self : IsLocalParameter L N u s τ) (a : k) :
     ∃ y : placeTorsion x B, (placeTorsionMap s y).val = L a := by
   obtain ⟨h_top, h_scale⟩ := adjoin_eq_top_and_exists_algHom_eq_smul ((fstHom k k k).comp s)
     self.pow_eq_zero self.dvd_of_fst_eq_zero
@@ -227,6 +235,8 @@ lemma IsLocalParameter.exists_lift
     AlgHom.ext_of_adjoin_eq_top h_top h_gen
   refine ⟨placeTorsionMap σ u, ?_⟩
   rw [← placeTorsionMap_comp, h_eq, placeTorsionMap_comp, self.val_map_eq]
+
+end IsLocalParameter
 
 /-- Let `ker x.baseHom` contain `p ≠ 0`, and let `L` be a line of tangent vectors of `x.groupScheme`
 at `0` (`L 1 ≠ 0`, each `L m` reduces to `0`) on which `𝓞 E` acts through `x.baseHom`, scaled by
@@ -278,9 +288,8 @@ lemma exists_isLocalParameter {p : NumberField.RingOfIntegers E} (hp : x.baseHom
     -- otherwise `s τ = 0`, so `s` kills `u` and `L 1 = 0`
     hL_ne (by simp [← hs, hτ_zero _ s (ext hτ_fst h_snd)])
   exact ⟨B, inferInstance, inferInstance, inferInstance, u, s, τ,
-    { injective := fun h_eq ↦ h_inj h_eq, exists_map_eq := h_fac, val_eq := hs,
-      val_map_eq := hs_map, fst_eq_zero := hτ_fst, snd_ne_zero := hτ_snd, pow_eq_zero := hN,
-      dvd_of_fst_eq_zero := h_dvd }⟩
+    { injective := fun h_eq ↦ h_inj h_eq, exists_map_eq := h_fac, val_map_eq := hs_map,
+      snd_ne_zero := hτ_snd, pow_eq_zero := hN, dvd_of_fst_eq_zero := h_dvd }⟩
 
 /-- For `u`, `s`, `τ` satisfying `IsLocalParameter` relative to a tangent line `L`, a function
 `f₀ : placeTorsion x B → B` natural under endomorphisms of `B` at `u` with `f₀ u = τ ^ i * g`, and
