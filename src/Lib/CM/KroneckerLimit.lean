@@ -47,23 +47,16 @@ variable {L : PeriodPair} {a : ℂ} {τ : UpperHalfPlane} {e : ℤ × ℤ ≃ L.
 include hL ha h_area
 
 /-- If the lattice of `L` is `a (ℤ τ + ℤ)`, enumerated by `e`, then the logarithmic period of `τ` is
-`log A - log π + log |g₂³ - 27 g₃²| / 6`, `A` being the area of `L`. This uses
+`log A - log π + log |g₂³ - 27 g₃²| / 6`, `A` being the area of `L`. The proof uses the scaled
+discriminant `(2 π / a)^12 η(τ)^24` directly. In terms of the nome `q = exp (2 π i τ)`, one has
 `g₂³ - 27 g₃² = (2 π / a)^12 * q * ∏ (1 - q^(j+1))^24` and `|q| = exp (-2 π Im τ)`. -/
 private lemma logPeriod_eq_of_eq_mul_tau :
     UpperHalfPlane.logPeriod τ =
       Real.log L.area - Real.log π + Real.log ‖L.g₂ ^ 3 - 27 * L.g₃ ^ 2‖ / 6 := by
-  have hy := τ.im_pos
-  let P : ℂ := ∏' j : ℕ, (1 - eta_q j (τ : ℂ))
-  have hP : P ≠ 0 := eta_tprod_ne_zero hy
-  have h_disc : Real.log ‖L.g₂ ^ 3 - 27 * L.g₃ ^ 2‖ =
-      12 * (Real.log 2 + Real.log π - Real.log ‖a‖) - 2 * π * τ.im + 24 * Real.log ‖P‖ := by
-    rw [g₂_pow_three_sub_g₃_sq_eq_discriminant hL]
-    norm_num [discriminant, ModularForm.eta, P, hP, norm_exp, qParam, Real.log_mul, log_div, ha]
-    ring
-  rw [UpperHalfPlane.logPeriod_eq_log_tprod, h_disc, h_area,
-    Real.log_mul (by positivity) hy.ne', Real.log_pow, Real.log_mul (by norm_num) pi_ne_zero,
-    show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]
-  push_cast
+  have hη := norm_ne_zero_iff.mpr (ModularForm.eta_ne_zero τ.coe_im_pos)
+  rw [UpperHalfPlane.logPeriod_def, h_area, g₂_pow_three_sub_g₃_sq_eq_discriminant hL]
+  norm_num [discriminant, Real.log_mul, Real.log_div, Real.log_four_eq, hη, ha, τ.im_pos.ne',
+    pi_ne_zero]
   ring
 
 /-- If the lattice of `L` is `a (ℤ τ + ℤ)`, enumerated by `e`, the factor `‖a‖ ^ 2` cancels between
