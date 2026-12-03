@@ -6,6 +6,8 @@ import Mathlib.GroupTheory.Nilpotent
 import Mathlib.NumberTheory.MulChar.Lemmas
 import Mathlib.NumberTheory.NumberField.Cyclotomic.Basic
 import TauCeti.Algebra.Group.AddChar.Basic
+import TauCeti.NumberTheory.GaussSum.Basic
+import TauCeti.NumberTheory.GaussSum.JacobiTypeQuotient.Valuation
 public import Lib.GaloisRep.Main.SelmerModules
 import Lib.Adelic.Adeles.LocalFactors
 import Lib.ClassField.Global.AlbertBrauerHasseNoether
@@ -368,43 +370,48 @@ lemma exists_isJacobiFamily (hB : B.valuation p < 1) (c : ℕ) :
       (gaussSum_dvd_natCast_of_isPrimitive hψ (χ t)))
   let G (t : ZMod n) : DiscreteUnits Ω := .ofNeZero (gaussSum (χ t) ψ : 𝓞 Ω) (gauss_ne t)
   have hG (t : ZMod n) : (G t).toMul.val = gaussSum (χ t) ψ := rfl
-  obtain ⟨K, hK⟩ := exists_galUnitsRep_gaussSum_eq G hG
   obtain ⟨S, hS, lift_S⟩ := stickelberger hB G hG hψ hχ h_cop
   let j : ZMod n → DiscreteUnits Ω := c • G - G ∘ fun t : ZMod n ↦ c • t
   let J : QZ → DiscreteUnits Ω := (⇑S).extend (j - j ∘ fun t : ZMod n ↦ -t) 0
   have J_S (t : ZMod n) : J (S t) = j t - j (-t) := hS.extend_apply _ 0 t
+  -- Read the same Gauss sums and their Jacobi quotient in the coefficient field.
+  let ι := algebraMap (𝓞 Ω) Ω
+  let χΩ := (MulChar.ringHomCompHom ι).compAddChar χ
+  let ψΩ := ι.toMonoidHom.compAddChar ψ
+  have hψΩ : ψΩ.IsPrimitive := hψ.compMulHom_of_isPrimitive Subtype.val_injective
+  have hGΩ (t : ZMod n) : (G t).toMul.val = gaussSum (χΩ t) ψΩ :=
+    (MulChar.gaussSum_ringHomComp (χ t) ψ ι).symm
+  have J_S_val (t : ZMod n) : (J (S t)).toMul.val = TauCeti.jacobiTypeQuotient c (χΩ t) ψΩ := by
+    simp [J_S, j, hGΩ, TauCeti.jacobiTypeQuotient_def, TauCeti.gaussSumPowDiv_def,
+      map_nsmul_eq_pow, map_neg_eq_inv, -nsmul_eq_mul]
   refine ⟨J, fun M _ hM ↦ ?_⟩
   have S_surj {x : QZ} (hx : M • x = 0) : ∃ t : ZMod n, S t = x ∧ M • t = 0 :=
     exists_apply_eq_and_nsmul_eq_zero_of_injective hS hx hM.symm.dvd'
   have h_gal (x : QZ) (hx : M • x = 0) (σ : Gal(Ω/ℚ)) (a : ℕ)
       (ha : (cyclotomicCharMod Ω M σ).val = a) : galUnitsRep σ (J x) = J (a • x) := by
     obtain ⟨t, rfl, ht⟩ := S_surj hx
-    -- The factors `K σ` cancel in `j`, and `σ` acts on the index by `t ↦ a • t`. Test this on an
-    -- injective `μ : ZMod n →+ DiscreteUnits Ω`, where `M • μ t = 0` as `M • t = 0`.
-    let μ : ZMod n →+ DiscreteUnits Ω := (rootPowHom Ω n).val
-    have hμ : Function.Injective μ := (rootPowHom Ω n).property.left
-    have hμ_tors : M • μ t = 0 := by rw [← map_nsmul, ht, map_zero]
-    have cyc_mul : (cyclotomicCharMod Ω n σ).val * t = a • t := hμ <| by
-      rw [map_cyclotomicCharMod_mul, cyclotomicCharMod_eq_iff_unitsRep.mp ha hμ_tors, map_nsmul]
-    -- Without `-nsmul_eq_mul`, `a • t` becomes `↑a * t` and `cyc_mul` no longer applies.
-    simp [J_S, j, hK, cyc_mul, -nsmul_eq_mul, ← map_nsmul]
+    -- The action on the quotient is determined by the action on the `M`-th roots of unity.
+    obtain ⟨μ, hμ⟩ : ∃ μ : Ω, IsPrimitiveRoot μ M := prim
+    have htχ : χΩ t ^ M = 1 := by
+      rw [← χΩ.map_nsmul_eq_pow, ht, χΩ.map_zero_eq_one]
+    have hσμ := cyclotomicCharMod_eq_iff.mp ha μ hμ.pow_eq_one
+    apply Units.ext
+    change σ (J (S t)).toMul.val = (J (a • S t)).toMul.val
+    rw [← map_nsmul, J_S_val, J_S_val, χΩ.map_nsmul_eq_pow]
+    exact TauCeti.map_jacobiTypeQuotient_of_apply_eq_pow htχ hμ (σ := σ.toRingHom) hσμ c ψΩ
   have h_unit (x : QZ) (hx : M • x = 0) (A : ClosurePlace) (hA : A.valuation p = 1) :
       A.valuation (J x).toMul.val = 1 := by
     obtain ⟨t, rfl, -⟩ := S_surj hx
-    simp [J_S, j, hG, valuation_gaussSum_eq_one_of_valuation_eq_one hA hψ]
+    rw [J_S_val]
+    exact A.valuation.map_jacobiTypeQuotient_eq_one (by rwa [ringChar.eq (ZMod p) p]) c (χΩ t) hψΩ
   have h_ord (x : QZ) (hx : M • x = 0) : ordRat ℚ B (J x) = floorDiff c x := by
     obtain ⟨t, rfl, -⟩ := S_surj hx
     -- With `x = S t`, the order of `j t` is `c ⟨x⟩ - ⟨c x⟩ = ⌊c ⟨x⟩⌋`.
     simp [J_S, floorDiff, map_nsmul, ← nsmul_eq_mul, ← lift_S, j, ← self_sub_fract, ← fracRep_mk]
   have h_abs (x : QZ) (hx : M • x = 0) (τ : Ω →+* ℂ) : ‖τ (J x).toMul.val‖ = 1 := by
     obtain ⟨t, rfl, -⟩ := S_surj hx
-    -- A complex conjugation `σ` for `τ` sends `j t` to `j (-t)`, so `τ (J x)` is `z / conj z`.
-    obtain ⟨σ, hσ⟩ : ∃ σ : Gal(Ω/ℚ), ∀ z : Ω, τ (σ • z) = star τ z :=
-      exists_apply_smul_eq_of_comp_algebraMap_eq Gal(Ω/ℚ) τ (star τ) (RingHom.ext_rat _ _)
-    have j_neg : j (-t) = galUnitsRep σ (j t) := by
-      simp [j, hK, IsComplexConj.cyclotomicCharMod_eq_neg_one ⟨τ, hσ⟩, ← map_nsmul]
-    -- `AlgEquiv.smul_def` would hide the action `σ • z` that `hσ` rewrites.
-    simp [J_S, j_neg, hσ, -AlgEquiv.smul_def]
+    rw [J_S_val, TauCeti.map_jacobiTypeQuotient]
+    exact TauCeti.norm_jacobiTypeQuotient c _ (hψΩ.compMulHom_of_isPrimitive τ.injective)
   -- The distribution relation follows from these four properties; the congruence remains.
   refine
     { isOfFinAddOrder_sum_sub hx r := isOfFinAddOrder_distribution hB h_gal h_unit h_ord h_abs hx
