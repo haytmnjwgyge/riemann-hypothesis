@@ -435,29 +435,31 @@ lemma card_relations_ge {m : ℕ} [NeZero m] [Finite M]
       Nat.card {n : ι → M →+ QZ | ∀ x ∈ selmerZ1 M S A L (range s.v), ∑ i : ι, n i (x (γ i)) = 0} *
         Nat.card M *
         ∏ v ∈ S, Nat.card ↥(L v ⊓ Z1 (M.restrictTo (decompGroup Gal(Ω/K) (A v))).ρ) := by
-  -- The relations form the annihilator of `Z` under the pairing `(x, n) ↦ ∑ i, n i (x (γ i))`,
-  -- whose left kernel contains `selmerZ1 M S A L ∅`. Counting the annihilator gives `perp`, and
-  -- `card_mul_pow_le` bounds `#Z` because there are few trivialised cocycles.
+  -- Pair a Selmer cocycle with a family of characters by evaluation at the tame generators.
   let pair : (Gal(Ω/K) → M) →+ (ι → M →+ QZ) →+ QZ :=
     ∑ i : ι, (evalAddMonoidHom _ i).flip.comp (evalAddMonoidHom _ (γ i))
+  let Y := (selmerZ1 M S A L ∅).toAddSubgroup
   set Z : AddSubgroup (Gal(Ω/K) → M) := (selmerZ1 M S A L (range s.v)).toAddSubgroup
   set ann : ℕ :=
     Nat.card {n : ι → M →+ QZ | ∀ x ∈ selmerZ1 M S A L (range s.v), ∑ i, n i (x (γ i)) = 0}
   set loc : ℕ := ∏ v ∈ S, Nat.card ↥(L v ⊓ Z1 (M.restrictTo (decompGroup Gal(Ω/K) (A v))).ρ)
-  have ker_ge : Nat.card (selmerZ1 M S A L ∅) ≤ Nat.card ↥(pair.ker ⊓ Z) := by
-    have ker_finite : (↑(pair.ker ⊓ Z) : Set (Gal(Ω/K) → M)).Finite :=
-      (finite_unramified_cocycles M (S.finite_toSet.union (finite_range s.v))).subset
-        fun _ ⟨_, h_unr, _⟩ ↦ h_unr
-    refine Nat.card_mono (s := selmerZ1 M S A L ∅) ker_finite fun x hx ↦
-      ⟨?_, selmerZ1.mono M S A L (Set.empty_subset _) hx⟩
-    ext
+  -- Every character family annihilates Y. Comparing this pair with Z and its annihilator
+  -- gives the first bound; the bound on trivialised cocycles controls Z.
+  have h_orth : ⊤ ≤ pairingAnnihilator pair Y := by
+    intro n _ x hx
     simp [pair, h_zero x hx]
-  have perp : ann * Nat.card Z = Nat.card M ^ card ι * Nat.card ↥(pair.ker ⊓ Z) := by
+  have hYZ : Y ≤ Z := selmerZ1.mono M S A L (Set.empty_subset _)
+  have : Finite Z := Set.finite_coe_iff.mpr <|
+    (finite_unramified_cocycles M (S.finite_toSet.union (finite_range s.v))).subset
+      fun x (hx : x ∈ Z) ↦ hx.1
+  have h_bound : Nat.card M ^ card ι * Nat.card Y ≤ ann * Nat.card Z := by
+    have h_dvd := card_mul_dvd_of_pairingAnnihilator_le pair (.refl _) h_orth
+      (inf_le_right.trans hYZ) (le_refl (pairingAnnihilator pair Z))
     have ann_eq : ann = Nat.card (pairingAnnihilator pair Z) :=
       Nat.card_congr (Equiv.subtypeEquivRight fun n ↦ by
         simp [pair, Z, pairingAnnihilator, ← SetLike.mem_coe, AddSubgroup.coe_copy])
-    rw [ann_eq, card_pairingAnnihilator_mul_card pair (.refl _) Z]
-    simp [Nat.card_pi]
+    rw [ann_eq]
+    simpa [Nat.card_pi] using Nat.le_of_dvd (mul_pos Nat.card_pos Nat.card_pos) h_dvd
   have Z_le : Nat.card Z * Nat.card M ^ (#S + card (InfinitePlace K)) ≤
       Nat.card M ^ (card ι + 1) * loc := card_mul_pow_le hu hA L hL hcM s h_few hS
   refine Nat.le_of_mul_le_mul_left ?_ (pow_pos (Nat.card_pos (α := M)) (card ι))
@@ -465,8 +467,8 @@ lemma card_relations_ge {m : ℕ} [NeZero m] [Finite M]
     Nat.card M ^ card ι *
           (Nat.card (selmerZ1 M S A L ∅) * Nat.card M ^ (#S + card (InfinitePlace K)))
       ≤ ann * (Nat.card Z * Nat.card M ^ (#S + card (InfinitePlace K))) := by
-        rw [← mul_assoc, ← mul_assoc, perp]
-        gcongr
+        rw [← mul_assoc, ← mul_assoc]
+        exact Nat.mul_le_mul_right _ h_bound
     _ ≤ ann * (Nat.card M ^ (card ι + 1) * loc) := by gcongr
     _ = Nat.card M ^ card ι * (ann * Nat.card M * loc) := by ring
 
